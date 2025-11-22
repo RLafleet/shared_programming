@@ -30,7 +30,6 @@ func newConnectionsContainer(
 		multiCloser.Add(db)
 		container.db = db
 
-		// TODO: это конекшены к другим сервисам (в данном случае - gRPC)
 		testConnection, err := grpc.NewClient(
 			config.TestGRPCAddress,
 			grpc.WithTransportCredentials(insecure.NewCredentials()),

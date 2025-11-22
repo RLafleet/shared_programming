@@ -2,8 +2,6 @@ package main
 
 import "github.com/jmoiron/sqlx"
 
-// TODO: добавить зависимости
-
 func newDependencyContainer(
 	_ *config,
 	connContainer *connectionsContainer,

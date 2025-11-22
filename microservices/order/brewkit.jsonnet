@@ -6,7 +6,6 @@ local appIDs = [
 
 local proto = [
     'api/client/testinternal/testinternal.proto',
-    'api/server/orderinternal/orderinternal.proto',
 ];
 
 project.project(appIDs, proto)

@@ -12,8 +12,6 @@ import (
 	"github.com/urfave/cli/v2"
 )
 
-// TODO:  appID используется как префикс для env-переменных
-
 const appID = "order"
 
 func main() {
