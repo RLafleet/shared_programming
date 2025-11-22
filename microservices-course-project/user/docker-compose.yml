@@ -1,0 +1,44 @@
+version: '3.8'
+
+services:
+  # База данных MySQL
+  mysql:
+    image: mysql:8.0
+    container_name: user-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: userdb
+      MYSQL_USER: useruser
+      MYSQL_PASSWORD: userpass
+    ports:
+      - "3308:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    command: --default-authentication-plugin=mysql_native_password
+
+  # Микросервис пользователей
+  user-service:
+    build: .
+    container_name: user-service
+    depends_on:
+      - mysql
+    environment:
+      - DATABASE_URL=useruser:userpass@tcp(mysql:3306)/userdb
+      - SERVE_GRPC_ADDRESS=:50053
+      - LOG_LEVEL=info
+    ports:
+      - "50053:50053"
+    command: ["./user-service", "service"]
+
+  # Инструмент для миграции базы данных
+  user-migrator:
+    build: .
+    container_name: user-migrator
+    depends_on:
+      - mysql
+    environment:
+      - DATABASE_URL=useruser:userpass@tcp(mysql:3306)/userdb
+    command: ["./user-service", "migrate"]
+
+volumes:
+  mysql_data:

@@ -1,0 +1,118 @@
+syntax = "proto3";
+
+// Пакет определяет пространство имен для нашего сервиса
+package Product;
+
+// go_package указывает, в каком пакете Go будет сгенерирован код
+option go_package = "product/pkg/infrastructure/transport/productinternal;productinternal";
+
+// ProductInternalService - это наш gRPC сервис для внутреннего использования
+service ProductInternalService {
+  // Ping - простой метод для проверки работоспособности сервиса
+  rpc Ping(PingRequest) returns (PingResponse);
+  
+  // CreateProduct - метод для создания нового продукта
+  rpc CreateProduct(CreateProductRequest) returns (CreateProductResponse);
+  
+  // GetProduct - метод для получения информации о продукте
+  rpc GetProduct(GetProductRequest) returns (GetProductResponse);
+  
+  // UpdateProduct - метод для обновления информации о продукте
+  rpc UpdateProduct(UpdateProductRequest) returns (UpdateProductResponse);
+  
+  // DeleteProduct - метод для удаления продукта
+  rpc DeleteProduct(DeleteProductRequest) returns (DeleteProductResponse);
+  
+  // ListProducts - метод для получения списка продуктов
+  rpc ListProducts(ListProductsRequest) returns (ListProductsResponse);
+}
+
+// Запрос для проверки работоспособности сервиса
+message PingRequest {}
+
+// Ответ для проверки работоспособности сервиса
+message PingResponse {
+  string message = 1; // Сообщение с ответом
+}
+
+// Запрос на создание продукта
+message CreateProductRequest {
+  string name = 1;        // Название продукта
+  string description = 2; // Описание продукта
+  double price = 3;       // Цена продукта
+  int32 quantity = 4;     // Количество на складе
+}
+
+// Ответ на создание продукта
+message CreateProductResponse {
+  string product_id = 1;  // Идентификатор созданного продукта
+  string name = 2;        // Название продукта
+  string description = 3; // Описание продукта
+  double price = 4;       // Цена продукта
+  int32 quantity = 5;     // Количество на складе
+}
+
+// Запрос на получение информации о продукте
+message GetProductRequest {
+  string product_id = 1; // Идентификатор продукта
+}
+
+// Ответ с информацией о продукте
+message GetProductResponse {
+  string product_id = 1;  // Идентификатор продукта
+  string name = 2;        // Название продукта
+  string description = 3; // Описание продукта
+  double price = 4;       // Цена продукта
+  int32 quantity = 5;     // Количество на складе
+  string created_at = 6;  // Дата создания продукта
+  string updated_at = 7;  // Дата последнего обновления продукта
+}
+
+// Запрос на обновление информации о продукте
+message UpdateProductRequest {
+  string product_id = 1;  // Идентификатор продукта
+  string name = 2;        // Название продукта (опционально)
+  string description = 3; // Описание продукта (опционально)
+  double price = 4;       // Цена продукта (опционально)
+  int32 quantity = 5;     // Количество на складе (опционально)
+}
+
+// Ответ на обновление информации о продукте
+message UpdateProductResponse {
+  bool success = 1;       // Флаг успешности операции
+}
+
+// Запрос на удаление продукта
+message DeleteProductRequest {
+  string product_id = 1;  // Идентификатор продукта для удаления
+}
+
+// Ответ на удаление продукта
+message DeleteProductResponse {
+  bool success = 1;       // Флаг успешности операции
+}
+
+// Запрос на получение списка продуктов
+message ListProductsRequest {
+  int32 page = 1;         // Номер страницы (начиная с 1)
+  int32 limit = 2;        // Количество элементов на странице
+}
+
+// Ответ со списком продуктов
+message ListProductsResponse {
+  repeated Product products = 1; // Список продуктов
+  int32 total = 2;               // Общее количество продуктов
+  int32 page = 3;                // Номер текущей страницы
+  int32 limit = 4;               // Количество элементов на странице
+}
+
+// Продукт
+message Product {
+  string product_id = 1;  // Идентификатор продукта
+  string name = 2;        // Название продукта
+  string description = 3; // Описание продукта
+  double price = 4;       // Цена продукта
+  int32 quantity = 5;     // Количество на складе
+  string created_at = 6;  // Дата создания продукта
+  string updated_at = 7;  // Дата последнего обновления продукта
+}

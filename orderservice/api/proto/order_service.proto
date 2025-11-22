@@ -1,0 +1,101 @@
+syntax = "proto3";
+
+package orderservice;
+
+option go_package = "orderService/api/proto/orderservicepb";
+
+// OrderService предоставляет методы для работы с заказами
+service OrderService {
+  // CreateOrder создает новый заказ
+  rpc CreateOrder(CreateOrderRequest) returns (CreateOrderResponse);
+  
+  // GetOrder возвращает заказ по ID
+  rpc GetOrder(GetOrderRequest) returns (GetOrderResponse);
+  
+  // GetUserOrders возвращает все заказы пользователя
+  rpc GetUserOrders(GetUserOrdersRequest) returns (GetUserOrdersResponse);
+  
+  // GetProduct возвращает информацию о товаре
+  rpc GetProduct(GetProductRequest) returns (GetProductResponse);
+  
+  // GetAllProducts возвращает список всех товаров
+  rpc GetAllProducts(GetAllProductsRequest) returns (GetAllProductsResponse);
+}
+
+// CreateOrderRequest - запрос на создание заказа
+message CreateOrderRequest {
+  string user_id = 1;
+  repeated OrderItem items = 2;
+}
+
+// OrderItem - элемент заказа
+message OrderItem {
+  string product_id = 1;
+  int32 quantity = 2;
+}
+
+// CreateOrderResponse - ответ на создание заказа
+message CreateOrderResponse {
+  string order_id = 1;
+  string user_id = 2;
+  repeated OrderItemResponse items = 3;
+  string status = 4;
+  double total_amount = 5;
+  string created_at = 6;
+}
+
+// OrderItemResponse - элемент заказа в ответе
+message OrderItemResponse {
+  string product_id = 1;
+  int32 quantity = 2;
+  double price = 3;
+}
+
+// GetOrderRequest - запрос на получение заказа
+message GetOrderRequest {
+  string order_id = 1;
+}
+
+// GetOrderResponse - ответ с информацией о заказе
+message GetOrderResponse {
+  string order_id = 1;
+  string user_id = 2;
+  repeated OrderItemResponse items = 3;
+  string status = 4;
+  double total_amount = 5;
+  string created_at = 6;
+}
+
+// GetUserOrdersRequest - запрос на получение заказов пользователя
+message GetUserOrdersRequest {
+  string user_id = 1;
+}
+
+// GetUserOrdersResponse - ответ со списком заказов
+message GetUserOrdersResponse {
+  repeated GetOrderResponse orders = 1;
+}
+
+// GetProductRequest - запрос на получение товара
+message GetProductRequest {
+  string product_id = 1;
+}
+
+// GetProductResponse - ответ с информацией о товаре
+message GetProductResponse {
+  string product_id = 1;
+  string name = 2;
+  double price = 3;
+  int32 stock_quantity = 4;
+}
+
+// GetAllProductsRequest - запрос на получение всех товаров
+message GetAllProductsRequest {
+  // Пустое сообщение, так как не требует параметров
+}
+
+// GetAllProductsResponse - ответ со списком товаров
+message GetAllProductsResponse {
+  repeated GetProductResponse products = 1;
+}
+

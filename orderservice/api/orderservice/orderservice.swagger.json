@@ -1,0 +1,73 @@
+{
+    "swagger": "2.0",
+    "info": {
+        "title": "Orders API Service",
+        "version": "1.0",
+        "description": "API для управления заказами"
+    },
+    "basePath": "/api/v1",
+    "paths": {
+        "/orders": {
+            "get": {
+                "summary": "Получить список заказов",
+                "responses": {
+                    "200": {
+                        "description": "Список заказов"
+                    }
+                }
+            }
+        },
+        "/order/{id}": {
+            "get": {
+                "summary": "Получить заказ по ID",
+                "parameters": [{
+                    "name": "id",
+                    "in": "path",
+                    "required": true,
+                    "type": "string"
+                }],
+                "responses": {
+                    "200": {
+                        "description": "Заказ найден"
+                    },
+                    "404": {
+                        "description": "Заказ не найден"
+                    }
+                }
+            }
+        },
+        "/hello-world": {
+            "get": {
+                "summary": "Hello World endpoint",
+                "responses": {
+                    "200": {
+                        "description": "Hello World!"
+                    }
+                }
+            }
+        },
+        "/kitty": {
+            "get": {
+                "summary": "Получить информацию о коте",
+                "parameters": [{
+                        "name": "name",
+                        "in": "query",
+                        "required": false,
+                        "type": "string"
+                    },
+                    {
+                        "name": "some",
+                        "in": "query",
+                        "required": false,
+                        "type": "string"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Информация о коте"
+                    }
+                }
+            }
+        }
+    }
+}
