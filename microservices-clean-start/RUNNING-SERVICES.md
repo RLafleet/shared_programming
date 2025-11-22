@@ -145,4 +145,56 @@ cd /mnt/c/Projects/shared_programming/microservices-clean-start/notification && 
 1. **Ошибки сборки Docker**: Убедитесь, что все зависимости правильно указаны в go.mod
 2. **Конфликты портов**: Убедитесь, что другие сервисы не используют те же порты
 3. **Проблемы с подключением к базе данных**: Проверьте учетные данные базы данных и сетевое подключение
-4. **Ошибки миграций**: Проверьте, что файлы ми�
+4. **Ошибки миграций**: Проверьте, что файлы миграций корректны и совместимы с версией базы данных
+
+### Проверка использования портов
+
+```bash
+# Проверьте, доступны ли необходимые порты
+netstat -an | grep LISTEN | grep -E "8081|8082|8083|8084|8085|3307|3308|3309|3310|3311"
+```
+
+### Пересборка Protocol Buffers
+
+Если вы вносите изменения в файлы .proto, вам нужно перегенерировать код Go:
+
+```bash
+# Для каждого сервиса перегенерируйте файлы protobuf
+cd /mnt/c/Projects/shared_programming/microservices-clean-start/order
+protoc --go_out=paths=source_relative:. --go-grpc_out=paths=source_relative:. api/server/orderinternal/orderinternal.proto
+
+cd /mnt/c/Projects/shared_programming/microservices-clean-start/product
+protoc --go_out=paths=source_relative:. --go-grpc_out=paths=source_relative:. api/server/productinternal/productinternal.proto
+
+# И так далее для других сервисов...
+```
+
+## Справочник по портам сервисов
+
+| Сервис | Порт gRPC | Порт базы данных |
+|--------|-----------|------------------|
+| Заказы | 8081 | 3307 |
+| Продукты | 8082 | 3308 |
+| Пользователи | 8083 | 3309 |
+| Платежи | 8084 | 3310 |
+| Уведомления | 8085 | 3311 |
+
+## Переменные окружения
+
+Каждый сервис требует установки переменной окружения `DB_PASSWORD`:
+
+```bash
+# Установите при запуске docker-compose
+DB_PASSWORD=secret docker-compose up -d
+```
+
+## Остановка сервисов
+
+Чтобы остановить все сервисы:
+
+```bash
+# В каждой директории сервиса
+docker-compose down
+```
+
+Это остановит и удалит контейнеры, но сохранит тома (поэтому данные не потеряются).
