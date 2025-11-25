@@ -75,6 +75,7 @@ func (s *userService) UpdateUser(userID uuid.UUID, login, email string, tg *stri
 	}
 
 	if user.Login != login {
+		// TODO обработать ошибку
 		if _, err := s.repo.FindByLogin(login); err == nil {
 			return model.ErrLoginExists
 		}

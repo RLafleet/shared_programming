@@ -40,6 +40,7 @@ type Notification struct {
 	SentAt        *time.Time
 }
 
+// TODO отдельный репозиторий для получателей, это app
 type Recipient struct {
 	UserID    uuid.UUID
 	Email     *string

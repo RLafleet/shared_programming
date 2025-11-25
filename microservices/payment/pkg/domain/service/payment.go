@@ -40,6 +40,7 @@ type paymentService struct {
 }
 
 func (s *paymentService) CreateWallet(userID uuid.UUID, initialBalance float64) (uuid.UUID, error) {
+	// TODO проверка на user
 	walletID, err := s.repo.NextID()
 	if err != nil {
 		return uuid.Nil, err

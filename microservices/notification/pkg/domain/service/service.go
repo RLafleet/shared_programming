@@ -23,6 +23,7 @@ type EventDispatcher interface {
 
 type Notification interface {
 	RegisterRecipient(userID uuid.UUID, email, tg *string) error
+	// дичь
 	ScheduleNotification(userID uuid.UUID, channel model.NotificationChannel, message string) (uuid.UUID, error)
 	SendNotification(notificationID uuid.UUID) error
 	MarkAsFailed(notificationID uuid.UUID, reason string) error
@@ -87,6 +88,7 @@ func (s *notificationService) ScheduleNotification(userID uuid.UUID, channel mod
 	})
 }
 
+// тут про смену статуса
 func (s *notificationService) SendNotification(notificationID uuid.UUID) error {
 	notification, err := s.repo.FindNotification(notificationID)
 	if err != nil {
