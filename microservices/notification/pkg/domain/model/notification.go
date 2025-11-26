@@ -1,6 +1,7 @@
 package model
 
 import (
+	"context"
 	"errors"
 	"time"
 
@@ -30,7 +31,7 @@ const (
 
 type Notification struct {
 	ID            uuid.UUID
-	RecipientID   uuid.UUID // Ссылка на ID пользователя
+	RecipientID   uuid.UUID 
 	Channel       NotificationChannel
 	Message       string
 	Status        NotificationStatus
@@ -40,7 +41,6 @@ type Notification struct {
 	SentAt        *time.Time
 }
 
-// TODO отдельный репозиторий для получателей, это app
 type Recipient struct {
 	UserID    uuid.UUID
 	Email     *string
@@ -49,9 +49,9 @@ type Recipient struct {
 }
 
 type NotificationRepository interface {
-	NextID() (uuid.UUID, error)
-	StoreNotification(notification *Notification) error
-	FindNotification(id uuid.UUID) (*Notification, error)
-	StoreRecipient(recipient *Recipient) error
-	FindRecipientByUserID(userID uuid.UUID) (*Recipient, error)
+	NextID(ctx context.Context) (uuid.UUID, error)
+	StoreNotification(ctx context.Context, notification *Notification) error
+	FindNotification(ctx context.Context, id uuid.UUID) (*Notification, error)
+	StoreRecipient(ctx context.Context, recipient *Recipient) error
+	FindRecipientByUserID(ctx context.Context, userID uuid.UUID) (*Recipient, error)
 }

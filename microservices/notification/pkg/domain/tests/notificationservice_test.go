@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"context"
 	"testing"
 
 	"github.com/google/uuid"
@@ -32,6 +33,7 @@ func setup() testFixture {
 }
 
 func TestNotificationService(t *testing.T) {
+	ctx := context.Background()
 	userID := uuid.Must(uuid.NewV7())
 	email := "test@example.com"
 	tg := "test_tg"
@@ -39,7 +41,7 @@ func TestNotificationService(t *testing.T) {
 
 	t.Run("Register recipient", func(t *testing.T) {
 		f := setup()
-		err := f.notificationService.RegisterRecipient(userID, toPtr(email), toPtr(tg))
+		err := f.notificationService.RegisterRecipient(ctx, userID, toPtr(email), toPtr(tg))
 
 		require.NoError(t, err)
 		recipient, ok := f.repo.recipientStore[userID]
@@ -50,9 +52,9 @@ func TestNotificationService(t *testing.T) {
 
 	t.Run("Schedule notification successfully", func(t *testing.T) {
 		f := setup()
-		_ = f.notificationService.RegisterRecipient(userID, toPtr(email), nil)
+		_ = f.notificationService.RegisterRecipient(ctx, userID, toPtr(email), nil)
 
-		notificationID, err := f.notificationService.ScheduleNotification(userID, model.Email, message)
+		notificationID, err := f.notificationService.ScheduleNotification(ctx, userID, model.Email, message)
 
 		require.NoError(t, err)
 		notification, ok := f.repo.notificationStore[notificationID]
@@ -65,11 +67,11 @@ func TestNotificationService(t *testing.T) {
 
 	t.Run("Send notification successfully", func(t *testing.T) {
 		f := setup()
-		_ = f.notificationService.RegisterRecipient(userID, toPtr(email), nil)
-		notificationID, _ := f.notificationService.ScheduleNotification(userID, model.Email, message)
+		_ = f.notificationService.RegisterRecipient(ctx, userID, toPtr(email), nil)
+		notificationID, _ := f.notificationService.ScheduleNotification(ctx, userID, model.Email, message)
 		f.eventDispatcher.events = nil
 
-		err := f.notificationService.SendNotification(notificationID)
+		err := f.notificationService.SendNotification(ctx, notificationID)
 
 		require.NoError(t, err)
 		notification := f.repo.notificationStore[notificationID]
@@ -81,9 +83,9 @@ func TestNotificationService(t *testing.T) {
 
 	t.Run("Fail to schedule for unsupported channel", func(t *testing.T) {
 		f := setup()
-		_ = f.notificationService.RegisterRecipient(userID, toPtr(email), nil) // No Telegram registered
+		_ = f.notificationService.RegisterRecipient(ctx, userID, toPtr(email), nil)
 
-		_, err := f.notificationService.ScheduleNotification(userID, model.Telegram, message)
+		_, err := f.notificationService.ScheduleNotification(ctx, userID, model.Telegram, message)
 
 		require.ErrorIs(t, err, model.ErrUnsupportedChannel)
 	})
@@ -91,19 +93,19 @@ func TestNotificationService(t *testing.T) {
 	t.Run("Fail to schedule for unknown recipient", func(t *testing.T) {
 		f := setup()
 
-		_, err := f.notificationService.ScheduleNotification(userID, model.Email, message)
+		_, err := f.notificationService.ScheduleNotification(ctx, userID, model.Email, message)
 
 		require.ErrorIs(t, err, model.ErrRecipientNotFound)
 	})
 
 	t.Run("Mark notification as failed", func(t *testing.T) {
 		f := setup()
-		_ = f.notificationService.RegisterRecipient(userID, toPtr(email), nil)
-		notificationID, _ := f.notificationService.ScheduleNotification(userID, model.Email, message)
+		_ = f.notificationService.RegisterRecipient(ctx, userID, toPtr(email), nil)
+		notificationID, _ := f.notificationService.ScheduleNotification(ctx, userID, model.Email, message)
 		f.eventDispatcher.events = nil
 		reason := "External gateway timeout"
 
-		err := f.notificationService.MarkAsFailed(notificationID, reason)
+		err := f.notificationService.MarkAsFailed(ctx, notificationID, reason)
 
 		require.NoError(t, err)
 		notification := f.repo.notificationStore[notificationID]
@@ -121,28 +123,28 @@ type mockNotificationRepository struct {
 	recipientStore    map[uuid.UUID]*model.Recipient
 }
 
-func (m *mockNotificationRepository) NextID() (uuid.UUID, error) {
+func (m *mockNotificationRepository) NextID(ctx context.Context) (uuid.UUID, error) {
 	return uuid.NewV7()
 }
 
-func (m *mockNotificationRepository) StoreNotification(notification *model.Notification) error {
+func (m *mockNotificationRepository) StoreNotification(ctx context.Context, notification *model.Notification) error {
 	m.notificationStore[notification.ID] = notification
 	return nil
 }
 
-func (m *mockNotificationRepository) FindNotification(id uuid.UUID) (*model.Notification, error) {
+func (m *mockNotificationRepository) FindNotification(ctx context.Context, id uuid.UUID) (*model.Notification, error) {
 	if n, ok := m.notificationStore[id]; ok {
 		return n, nil
 	}
 	return nil, model.ErrNotificationNotFound
 }
 
-func (m *mockNotificationRepository) StoreRecipient(recipient *model.Recipient) error {
+func (m *mockNotificationRepository) StoreRecipient(ctx context.Context, recipient *model.Recipient) error {
 	m.recipientStore[recipient.UserID] = recipient
 	return nil
 }
 
-func (m *mockNotificationRepository) FindRecipientByUserID(userID uuid.UUID) (*model.Recipient, error) {
+func (m *mockNotificationRepository) FindRecipientByUserID(ctx context.Context, userID uuid.UUID) (*model.Recipient, error) {
 	if r, ok := m.recipientStore[userID]; ok {
 		return r, nil
 	}
@@ -155,7 +157,7 @@ type mockEventDispatcher struct {
 	events []service.Event
 }
 
-func (m *mockEventDispatcher) Dispatch(event service.Event) error {
+func (m *mockEventDispatcher) Dispatch(ctx context.Context, event service.Event) error {
 	m.events = append(m.events, event)
 	return nil
 }

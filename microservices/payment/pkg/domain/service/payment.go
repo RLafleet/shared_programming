@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"errors"
 	"time"
 
@@ -18,13 +19,13 @@ type Event interface {
 }
 
 type EventDispatcher interface {
-	Dispatch(event Event) error
+	Dispatch(ctx context.Context, event Event) error
 }
 
 type Payment interface {
-	CreateWallet(userID uuid.UUID, initialBalance float64) (uuid.UUID, error)
-	InitiatePayment(orderID, userID uuid.UUID, amount float64) (uuid.UUID, error)
-	ProcessPayment(paymentID uuid.UUID) error
+	CreateWallet(ctx context.Context, userID uuid.UUID, initialBalance float64) (uuid.UUID, error)
+	InitiatePayment(ctx context.Context, orderID, userID uuid.UUID, amount float64) (uuid.UUID, error)
+	ProcessPayment(ctx context.Context, paymentID uuid.UUID) error
 }
 
 func NewPaymentService(repo model.PaymentRepository, dispatcher EventDispatcher) Payment {
@@ -39,9 +40,8 @@ type paymentService struct {
 	dispatcher EventDispatcher
 }
 
-func (s *paymentService) CreateWallet(userID uuid.UUID, initialBalance float64) (uuid.UUID, error) {
-	// TODO проверка на user
-	walletID, err := s.repo.NextID()
+func (s *paymentService) CreateWallet(ctx context.Context, userID uuid.UUID, initialBalance float64) (uuid.UUID, error) {
+	walletID, err := s.repo.NextID(ctx)
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -53,15 +53,19 @@ func (s *paymentService) CreateWallet(userID uuid.UUID, initialBalance float64) 
 		CreatedAt: currentTime,
 		UpdatedAt: currentTime,
 	}
-	return walletID, s.repo.StoreWallet(wallet)
+	return walletID, s.repo.StoreWallet(ctx, wallet)
 }
 
-func (s *paymentService) InitiatePayment(orderID, userID uuid.UUID, amount float64) (uuid.UUID, error) {
-	if _, err := s.repo.FindWalletByUserID(userID); err != nil {
+func (s *paymentService) InitiatePayment(ctx context.Context, orderID, userID uuid.UUID, amount float64) (uuid.UUID, error) {
+	_, err := s.repo.FindWalletByUserID(ctx, userID)
+	if err != nil {
+		if errors.Is(err, model.ErrWalletNotFound) {
+			return uuid.Nil, errors.New("user wallet not found")
+		}
 		return uuid.Nil, err
 	}
 
-	paymentID, err := s.repo.NextID()
+	paymentID, err := s.repo.NextID(ctx)
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -77,11 +81,11 @@ func (s *paymentService) InitiatePayment(orderID, userID uuid.UUID, amount float
 		UpdatedAt: currentTime,
 	}
 
-	if err := s.repo.StorePayment(payment); err != nil {
+	if err := s.repo.StorePayment(ctx, payment); err != nil {
 		return uuid.Nil, err
 	}
 
-	return paymentID, s.dispatcher.Dispatch(model.PaymentInitiated{
+	return paymentID, s.dispatcher.Dispatch(ctx, model.PaymentInitiated{
 		PaymentID: paymentID,
 		OrderID:   orderID,
 		UserID:    userID,
@@ -89,8 +93,8 @@ func (s *paymentService) InitiatePayment(orderID, userID uuid.UUID, amount float
 	})
 }
 
-func (s *paymentService) ProcessPayment(paymentID uuid.UUID) error {
-	payment, err := s.repo.FindPayment(paymentID)
+func (s *paymentService) ProcessPayment(ctx context.Context, paymentID uuid.UUID) error {
+	payment, err := s.repo.FindPayment(ctx, paymentID)
 	if err != nil {
 		return err
 	}
@@ -99,7 +103,7 @@ func (s *paymentService) ProcessPayment(paymentID uuid.UUID) error {
 		return ErrPaymentAlreadyProcessed
 	}
 
-	wallet, err := s.repo.FindWalletByUserID(payment.UserID)
+	wallet, err := s.repo.FindWalletByUserID(ctx, payment.UserID)
 	if err != nil {
 		return err
 	}
@@ -109,10 +113,10 @@ func (s *paymentService) ProcessPayment(paymentID uuid.UUID) error {
 		payment.Status = model.Failed
 		payment.FailureReason = &reason
 		payment.UpdatedAt = time.Now()
-		if err := s.repo.StorePayment(payment); err != nil {
+		if err := s.repo.StorePayment(ctx, payment); err != nil {
 			return err
 		}
-		return s.dispatcher.Dispatch(model.PaymentFailed{
+		return s.dispatcher.Dispatch(ctx, model.PaymentFailed{
 			PaymentID:     payment.ID,
 			OrderID:       payment.OrderID,
 			UserID:        payment.UserID,
@@ -122,17 +126,17 @@ func (s *paymentService) ProcessPayment(paymentID uuid.UUID) error {
 
 	wallet.Balance -= payment.Amount
 	wallet.UpdatedAt = time.Now()
-	if err := s.repo.StoreWallet(wallet); err != nil {
+	if err := s.repo.StoreWallet(ctx, wallet); err != nil {
 		return err
 	}
 
 	payment.Status = model.Completed
 	payment.UpdatedAt = time.Now()
-	if err := s.repo.StorePayment(payment); err != nil {
+	if err := s.repo.StorePayment(ctx, payment); err != nil {
 		return err
 	}
 
-	return s.dispatcher.Dispatch(model.PaymentCompleted{
+	return s.dispatcher.Dispatch(ctx, model.PaymentCompleted{
 		PaymentID: payment.ID,
 		OrderID:   payment.OrderID,
 		UserID:    payment.UserID,

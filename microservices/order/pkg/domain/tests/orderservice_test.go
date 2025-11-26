@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -30,13 +31,14 @@ func setup() testFixture {
 }
 
 func TestOrderService(t *testing.T) {
+	ctx := context.Background()
 	customerID := uuid.Must(uuid.NewV7())
 	productID := uuid.Must(uuid.NewV7())
 
 	t.Run("Create order", func(t *testing.T) {
 		f := setup()
 
-		orderID, err := f.orderService.CreateOrder(customerID)
+		orderID, err := f.orderService.CreateOrder(ctx, customerID)
 
 		require.NoError(t, err)
 		require.NotNil(t, f.repo.store[orderID])
@@ -46,10 +48,10 @@ func TestOrderService(t *testing.T) {
 
 	t.Run("Delete order", func(t *testing.T) {
 		f := setup()
-		orderID, _ := f.orderService.CreateOrder(customerID)
+		orderID, _ := f.orderService.CreateOrder(ctx, customerID)
 		f.eventDispatcher.events = nil
 
-		err := f.orderService.DeleteOrder(orderID)
+		err := f.orderService.DeleteOrder(ctx, orderID)
 
 		require.NoError(t, err)
 		require.NotNil(t, f.repo.store[orderID].DeletedAt)
@@ -59,10 +61,10 @@ func TestOrderService(t *testing.T) {
 
 	t.Run("Set status", func(t *testing.T) {
 		f := setup()
-		orderID, _ := f.orderService.CreateOrder(customerID)
+		orderID, _ := f.orderService.CreateOrder(ctx, customerID)
 		f.eventDispatcher.events = nil
 
-		err := f.orderService.SetStatus(orderID, model.Paid)
+		err := f.orderService.SetStatus(ctx, orderID, model.Paid)
 
 		require.NoError(t, err)
 		require.Equal(t, model.Paid, f.repo.store[orderID].Status)
@@ -75,10 +77,10 @@ func TestOrderService(t *testing.T) {
 
 	t.Run("Add item to order", func(t *testing.T) {
 		f := setup()
-		orderID, _ := f.orderService.CreateOrder(customerID)
+		orderID, _ := f.orderService.CreateOrder(ctx, customerID)
 		f.eventDispatcher.events = nil
 
-		itemID, err := f.orderService.AddItem(orderID, productID, 99.99)
+		itemID, err := f.orderService.AddItem(ctx, orderID, productID, 99.99)
 
 		require.NoError(t, err)
 		require.Len(t, f.repo.store[orderID].Items, 1)
@@ -91,11 +93,11 @@ func TestOrderService(t *testing.T) {
 
 	t.Run("Delete item from order", func(t *testing.T) {
 		f := setup()
-		orderID, _ := f.orderService.CreateOrder(customerID)
-		itemID, _ := f.orderService.AddItem(orderID, productID, 99.99)
+		orderID, _ := f.orderService.CreateOrder(ctx, customerID)
+		itemID, _ := f.orderService.AddItem(ctx, orderID, productID, 99.99)
 		f.eventDispatcher.events = nil
 
-		err := f.orderService.DeleteItem(orderID, itemID)
+		err := f.orderService.DeleteItem(ctx, orderID, itemID)
 
 		require.NoError(t, err)
 		require.Empty(t, f.repo.store[orderID].Items)
@@ -107,11 +109,11 @@ func TestOrderService(t *testing.T) {
 
 	t.Run("Fail to add item to non-open order", func(t *testing.T) {
 		f := setup()
-		orderID, _ := f.orderService.CreateOrder(customerID)
-		_ = f.orderService.SetStatus(orderID, model.Paid)
+		orderID, _ := f.orderService.CreateOrder(ctx, customerID)
+		_ = f.orderService.SetStatus(ctx, orderID, model.Paid)
 		f.eventDispatcher.events = nil
 
-		_, err := f.orderService.AddItem(orderID, productID, 99.99)
+		_, err := f.orderService.AddItem(ctx, orderID, productID, 99.99)
 
 		require.ErrorIs(t, err, service.ErrInvalidOrderStatus)
 		require.Empty(t, f.eventDispatcher.events)
@@ -124,23 +126,23 @@ type mockOrderRepository struct {
 	store map[uuid.UUID]*model.Order
 }
 
-func (m *mockOrderRepository) NextID() (uuid.UUID, error) {
+func (m *mockOrderRepository) NextID(ctx context.Context) (uuid.UUID, error) {
 	return uuid.NewV7()
 }
 
-func (m *mockOrderRepository) Store(order *model.Order) error {
+func (m *mockOrderRepository) Store(ctx context.Context, order *model.Order) error {
 	m.store[order.ID] = order
 	return nil
 }
 
-func (m *mockOrderRepository) Find(id uuid.UUID) (*model.Order, error) {
+func (m *mockOrderRepository) Find(ctx context.Context, id uuid.UUID) (*model.Order, error) {
 	if order, ok := m.store[id]; ok && order.DeletedAt == nil {
 		return order, nil
 	}
 	return nil, model.ErrOrderNotFound
 }
 
-func (m *mockOrderRepository) Delete(id uuid.UUID) error {
+func (m *mockOrderRepository) Delete(ctx context.Context, id uuid.UUID) error {
 	if order, ok := m.store[id]; ok && order.DeletedAt == nil {
 		order.DeletedAt = toPtr(time.Now())
 		return nil
@@ -154,7 +156,7 @@ type mockEventDispatcher struct {
 	events []service.Event
 }
 
-func (m *mockEventDispatcher) Dispatch(event service.Event) error {
+func (m *mockEventDispatcher) Dispatch(ctx context.Context, event service.Event) error {
 	m.events = append(m.events, event)
 	return nil
 }

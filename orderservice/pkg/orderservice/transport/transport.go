@@ -12,17 +12,14 @@ import (
 	"orderService/pkg/orderservice/service"
 )
 
-// Handler содержит обработчики HTTP запросов
 type Handler struct {
 	service *service.Service
 }
 
-// NewHandler создает новый HTTP handler
 func NewHandler(svc *service.Service) *Handler {
 	return &Handler{service: svc}
 }
 
-// Router создает и настраивает роутер с переданным сервисом
 func Router(svc *service.Service) *mux.Router {
 	h := NewHandler(svc)
 
@@ -32,21 +29,18 @@ func Router(svc *service.Service) *mux.Router {
 
 	s := r.PathPrefix("/api/v1").Subrouter()
 
-	// Новые endpoints для управления заказами
 	s.HandleFunc("/orders", loggingMiddleware(h.createOrder)).Methods(http.MethodPost)
 	s.HandleFunc("/orders", loggingMiddleware(h.getUserOrders)).Methods(http.MethodGet)
 	s.HandleFunc("/order/{id}", loggingMiddleware(h.getOrder)).Methods(http.MethodGet)
 	s.HandleFunc("/products", loggingMiddleware(h.getAllProducts)).Methods(http.MethodGet)
 	s.HandleFunc("/product/{id}", loggingMiddleware(h.getProduct)).Methods(http.MethodGet)
 
-	// Старые endpoints (для обратной совместимости)
 	s.HandleFunc("/hello-world", loggingMiddleware(helloWorld)).Methods(http.MethodGet)
 	s.HandleFunc("/kitty", loggingMiddleware(getKitty)).Methods(http.MethodGet)
 
 	return r
 }
 
-// rootHandler обрабатывает корневой запрос
 func (h *Handler) rootHandler(w http.ResponseWriter, _ *http.Request) {
 	response := map[string]interface{}{
 		"message": "Orders API Service",
@@ -66,7 +60,6 @@ func (h *Handler) rootHandler(w http.ResponseWriter, _ *http.Request) {
 	}
 }
 
-// createOrder обрабатывает создание нового заказа
 func (h *Handler) createOrder(w http.ResponseWriter, r *http.Request) {
 	var req models.CreateOrderRequest
 
@@ -98,7 +91,6 @@ func (h *Handler) createOrder(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// getOrder обрабатывает получение заказа по ID
 func (h *Handler) getOrder(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	orderID := vars["id"]
@@ -120,7 +112,6 @@ func (h *Handler) getOrder(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// getUserOrders обрабатывает получение заказов пользователя
 func (h *Handler) getUserOrders(w http.ResponseWriter, r *http.Request) {
 	userID := r.URL.Query().Get("user_id")
 	if userID == "" {
@@ -141,7 +132,6 @@ func (h *Handler) getUserOrders(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// getAllProducts обрабатывает получение всех товаров
 func (h *Handler) getAllProducts(w http.ResponseWriter, _ *http.Request) {
 	products, err := h.service.GetAllProducts()
 	if err != nil {
@@ -156,7 +146,6 @@ func (h *Handler) getAllProducts(w http.ResponseWriter, _ *http.Request) {
 	}
 }
 
-// getProduct обрабатывает получение товара по ID
 func (h *Handler) getProduct(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	productID := vars["id"]
@@ -178,7 +167,6 @@ func (h *Handler) getProduct(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// Старые handlers для обратной совместимости
 func helloWorld(w http.ResponseWriter, _ *http.Request) {
 	if _, err := w.Write([]byte("Hello World!")); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -220,7 +208,6 @@ func getKitty(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// loggingMiddleware логирует HTTP запросы
 func loggingMiddleware(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()

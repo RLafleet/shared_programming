@@ -5,9 +5,59 @@ option go_package = "order/api/server/orderinternal;orderinternal";
 
 service OrderInternalService {
   rpc Ping(PingRequest) returns (PingResponse);
+  rpc CreateOrder(CreateOrderRequest) returns (CreateOrderResponse);
+  rpc DeleteOrder(DeleteOrderRequest) returns (DeleteOrderResponse);
+  rpc SetOrderStatus(SetOrderStatusRequest) returns (SetOrderStatusResponse);
+  rpc AddOrderItem(AddOrderItemRequest) returns (AddOrderItemResponse);
+  rpc DeleteOrderItem(DeleteOrderItemRequest) returns (DeleteOrderItemResponse);
 }
 
 message PingRequest {}
 message PingResponse {
   string message = 1;
 }
+
+message CreateOrderRequest {
+  string customer_id = 1;
+}
+
+message CreateOrderResponse {
+  string order_id = 1;
+}
+
+message DeleteOrderRequest {
+  string order_id = 1;
+}
+
+message DeleteOrderResponse {}
+
+message SetOrderStatusRequest {
+  string order_id = 1;
+  OrderStatus status = 2;
+}
+
+message SetOrderStatusResponse {}
+
+enum OrderStatus {
+  OPEN = 0;
+  PENDING = 1;
+  PAID = 2;
+  CANCELLED = 3;
+}
+
+message AddOrderItemRequest {
+  string order_id = 1;
+  string product_id = 2;
+  double price = 3;
+}
+
+message AddOrderItemResponse {
+  string item_id = 1;
+}
+
+message DeleteOrderItemRequest {
+  string order_id = 1;
+  string item_id = 2;
+}
+
+message DeleteOrderItemResponse {}

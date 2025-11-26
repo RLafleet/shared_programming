@@ -43,11 +43,11 @@ func startGRPCServer(
 	ctx context.Context,
 	config *config,
 	logger *log.Logger,
-	_ *dependencyContainer,
+	container *dependencyContainer,
 ) error {
 	grpcServer := grpc.NewServer(grpc.UnaryInterceptor(makeGrpcUnaryInterceptor(logger)))
 
-	api.RegisterUserInternalServiceServer(grpcServer, transport.NewInternalAPI())
+	api.RegisterUserInternalServiceServer(grpcServer, transport.NewInternalAPI(container.appService))
 
 	listener, err := net.Listen("tcp", config.ServeGRPCAddress)
 	if err != nil {

@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -30,6 +31,7 @@ func setup() testFixture {
 }
 
 func TestUserService(t *testing.T) {
+	ctx := context.Background()
 	login := "testuser"
 	email := "test@example.com"
 	tg := "testtg"
@@ -37,7 +39,7 @@ func TestUserService(t *testing.T) {
 	t.Run("Create user", func(t *testing.T) {
 		f := setup()
 
-		userID, err := f.userService.CreateUser(login, email, toPtr(tg))
+		userID, err := f.userService.CreateUser(ctx, login, email, toPtr(tg))
 
 		require.NoError(t, err)
 		require.NotNil(t, f.repo.store[userID])
@@ -51,10 +53,10 @@ func TestUserService(t *testing.T) {
 
 	t.Run("Delete user", func(t *testing.T) {
 		f := setup()
-		userID, _ := f.userService.CreateUser(login, email, nil)
+		userID, _ := f.userService.CreateUser(ctx, login, email, nil)
 		f.eventDispatcher.events = nil
 
-		err := f.userService.DeleteUser(userID)
+		err := f.userService.DeleteUser(ctx, userID)
 
 		require.NoError(t, err)
 		require.NotNil(t, f.repo.store[userID].DeletedAt)
@@ -64,12 +66,12 @@ func TestUserService(t *testing.T) {
 
 	t.Run("Update user", func(t *testing.T) {
 		f := setup()
-		userID, _ := f.userService.CreateUser(login, email, nil)
+		userID, _ := f.userService.CreateUser(ctx, login, email, nil)
 		f.eventDispatcher.events = nil
 
 		newLogin := "newlogin"
 		newEmail := "new@email.com"
-		err := f.userService.UpdateUser(userID, newLogin, newEmail, toPtr(tg))
+		err := f.userService.UpdateUser(ctx, userID, newLogin, newEmail, toPtr(tg))
 
 		require.NoError(t, err)
 		require.Equal(t, newLogin, f.repo.store[userID].Login)
@@ -82,10 +84,10 @@ func TestUserService(t *testing.T) {
 
 	t.Run("Fail to create user with duplicate login", func(t *testing.T) {
 		f := setup()
-		_, _ = f.userService.CreateUser(login, email, nil)
+		_, _ = f.userService.CreateUser(ctx, login, email, nil)
 		f.eventDispatcher.events = nil
 
-		_, err := f.userService.CreateUser(login, "another@email.com", nil)
+		_, err := f.userService.CreateUser(ctx, login, "another@email.com", nil)
 
 		require.ErrorIs(t, err, model.ErrLoginExists)
 		require.Empty(t, f.eventDispatcher.events)
@@ -93,10 +95,10 @@ func TestUserService(t *testing.T) {
 
 	t.Run("Fail to create user with duplicate email", func(t *testing.T) {
 		f := setup()
-		_, _ = f.userService.CreateUser(login, email, nil)
+		_, _ = f.userService.CreateUser(ctx, login, email, nil)
 		f.eventDispatcher.events = nil
 
-		_, err := f.userService.CreateUser("anotherlogin", email, nil)
+		_, err := f.userService.CreateUser(ctx, "anotherlogin", email, nil)
 
 		require.ErrorIs(t, err, model.ErrEmailExists)
 		require.Empty(t, f.eventDispatcher.events)
@@ -113,19 +115,19 @@ func (m *mockUserRepository) NextID() (uuid.UUID, error) {
 	return uuid.NewV7()
 }
 
-func (m *mockUserRepository) Store(user *model.User) error {
+func (m *mockUserRepository) Store(ctx context.Context, user *model.User) error {
 	m.store[user.ID] = user
 	return nil
 }
 
-func (m *mockUserRepository) Find(id uuid.UUID) (*model.User, error) {
+func (m *mockUserRepository) Find(ctx context.Context, id uuid.UUID) (*model.User, error) {
 	if user, ok := m.store[id]; ok && user.DeletedAt == nil {
 		return user, nil
 	}
 	return nil, model.ErrUserNotFound
 }
 
-func (m *mockUserRepository) FindByLogin(login string) (*model.User, error) {
+func (m *mockUserRepository) FindByLogin(ctx context.Context, login string) (*model.User, error) {
 	for _, user := range m.store {
 		if user.Login == login && user.DeletedAt == nil {
 			return user, nil
@@ -134,7 +136,7 @@ func (m *mockUserRepository) FindByLogin(login string) (*model.User, error) {
 	return nil, model.ErrUserNotFound
 }
 
-func (m *mockUserRepository) FindByEmail(email string) (*model.User, error) {
+func (m *mockUserRepository) FindByEmail(ctx context.Context, email string) (*model.User, error) {
 	for _, user := range m.store {
 		if user.Email == email && user.DeletedAt == nil {
 			return user, nil
@@ -143,7 +145,7 @@ func (m *mockUserRepository) FindByEmail(email string) (*model.User, error) {
 	return nil, model.ErrUserNotFound
 }
 
-func (m *mockUserRepository) Delete(id uuid.UUID) error {
+func (m *mockUserRepository) Delete(ctx context.Context, id uuid.UUID) error {
 	if user, ok := m.store[id]; ok && user.DeletedAt == nil {
 		user.DeletedAt = toPtr(time.Now())
 		return nil
@@ -157,7 +159,7 @@ type mockEventDispatcher struct {
 	events []service.Event
 }
 
-func (m *mockEventDispatcher) Dispatch(event service.Event) error {
+func (m *mockEventDispatcher) Dispatch(ctx context.Context, event service.Event) error {
 	m.events = append(m.events, event)
 	return nil
 }

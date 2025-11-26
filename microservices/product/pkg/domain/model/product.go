@@ -1,6 +1,7 @@
 package model
 
 import (
+	"context"
 	"errors"
 	"time"
 
@@ -22,9 +23,9 @@ type Product struct {
 }
 
 type ProductRepository interface {
-	NextID() (uuid.UUID, error)
-	Store(product *Product) error
-	Find(id uuid.UUID) (*Product, error)
-	FindByName(name string) (*Product, error)
-	Delete(id uuid.UUID) error
+	NextID(ctx context.Context) (uuid.UUID, error)
+	Store(ctx context.Context, product *Product) error
+	Find(ctx context.Context, id uuid.UUID) (*Product, error)
+	FindByName(ctx context.Context, name string) (*Product, error)
+	Delete(ctx context.Context, id uuid.UUID) error
 }

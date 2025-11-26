@@ -32,7 +32,6 @@ var permissionDeniedErrorCodes = newErrorSet()
 
 var internalErrorCodes = newErrorSet()
 
-// getGRPCCode recursively unwraps joined errors and returns GRPC code by the first meaningful error
 func getGRPCCode(err error) codes.Code {
 	cause := errors.Cause(err)
 

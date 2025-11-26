@@ -5,9 +5,49 @@ option go_package = ".;notificationinternal";
 
 service NotificationInternalService {
   rpc Ping(PingRequest) returns (PingResponse);
+  rpc RegisterRecipient(RegisterRecipientRequest) returns (RegisterRecipientResponse);
+  rpc ScheduleNotification(ScheduleNotificationRequest) returns (ScheduleNotificationResponse);
+  rpc SendNotification(SendNotificationRequest) returns (SendNotificationResponse);
+  rpc MarkNotificationAsFailed(MarkNotificationAsFailedRequest) returns (MarkNotificationAsFailedResponse);
 }
 
 message PingRequest {}
 message PingResponse {
   string message = 1;
 }
+
+message RegisterRecipientRequest {
+  string user_id = 1;
+  optional string email = 2;
+  optional string tg = 3;
+}
+
+message RegisterRecipientResponse {}
+
+message ScheduleNotificationRequest {
+  string user_id = 1;
+  NotificationChannel channel = 2;
+  string message = 3;
+}
+
+message ScheduleNotificationResponse {
+  string notification_id = 1;
+}
+
+enum NotificationChannel {
+  EMAIL = 0;
+  TELEGRAM = 1;
+}
+
+message SendNotificationRequest {
+  string notification_id = 1;
+}
+
+message SendNotificationResponse {}
+
+message MarkNotificationAsFailedRequest {
+  string notification_id = 1;
+  string reason = 2;
+}
+
+message MarkNotificationAsFailedResponse {}

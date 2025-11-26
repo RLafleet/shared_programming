@@ -1,6 +1,8 @@
 package service
 
 import (
+	"context"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
@@ -13,13 +15,13 @@ type Event interface {
 }
 
 type EventDispatcher interface {
-	Dispatch(event Event) error
+	Dispatch(ctx context.Context, event Event) error
 }
 
 type Product interface {
-	CreateProduct(name string, price float64) (uuid.UUID, error)
-	UpdateProduct(productID uuid.UUID, name string, price float64) error
-	DeleteProduct(productID uuid.UUID) error
+	CreateProduct(ctx context.Context, name string, price float64) (uuid.UUID, error)
+	UpdateProduct(ctx context.Context, productID uuid.UUID, name string, price float64) error
+	DeleteProduct(ctx context.Context, productID uuid.UUID) error
 }
 
 func NewProductService(repo model.ProductRepository, dispatcher EventDispatcher) Product {
@@ -34,12 +36,16 @@ type productService struct {
 	dispatcher EventDispatcher
 }
 
-func (s *productService) CreateProduct(name string, price float64) (uuid.UUID, error) {
-	if _, err := s.repo.FindByName(name); err == nil {
+func (s *productService) CreateProduct(ctx context.Context, name string, price float64) (uuid.UUID, error) {
+	_, err := s.repo.FindByName(ctx, name)
+	if err != nil && !errors.Is(err, model.ErrProductNotFound) {
+		return uuid.Nil, err
+	}
+	if err == nil {
 		return uuid.Nil, model.ErrProductNameExists
 	}
 
-	productID, err := s.repo.NextID()
+	productID, err := s.repo.NextID(ctx)
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -53,25 +59,29 @@ func (s *productService) CreateProduct(name string, price float64) (uuid.UUID, e
 		UpdatedAt: currentTime,
 	}
 
-	if err := s.repo.Store(product); err != nil {
+	if err := s.repo.Store(ctx, product); err != nil {
 		return uuid.Nil, err
 	}
 
-	return productID, s.dispatcher.Dispatch(model.ProductCreated{
+	return productID, s.dispatcher.Dispatch(ctx, model.ProductCreated{
 		ProductID: productID,
 		Name:      name,
 		Price:     price,
 	})
 }
 
-func (s *productService) UpdateProduct(productID uuid.UUID, name string, price float64) error {
-	product, err := s.repo.Find(productID)
+func (s *productService) UpdateProduct(ctx context.Context, productID uuid.UUID, name string, price float64) error {
+	product, err := s.repo.Find(ctx, productID)
 	if err != nil {
 		return err
 	}
 
 	if product.Name != name {
-		if _, err := s.repo.FindByName(name); err == nil {
+		existingProduct, err := s.repo.FindByName(ctx, name)
+		if err != nil && !errors.Is(err, model.ErrProductNotFound) {
+			return err
+		}
+		if err == nil && existingProduct.ID != productID {
 			return model.ErrProductNameExists
 		}
 		product.Name = name
@@ -80,21 +90,21 @@ func (s *productService) UpdateProduct(productID uuid.UUID, name string, price f
 	product.Price = price
 	product.UpdatedAt = time.Now()
 
-	if err := s.repo.Store(product); err != nil {
+	if err := s.repo.Store(ctx, product); err != nil {
 		return err
 	}
 
-	return s.dispatcher.Dispatch(model.ProductUpdated{
+	return s.dispatcher.Dispatch(ctx, model.ProductUpdated{
 		ProductID: productID,
 	})
 }
 
-func (s *productService) DeleteProduct(productID uuid.UUID) error {
-	if err := s.repo.Delete(productID); err != nil {
+func (s *productService) DeleteProduct(ctx context.Context, productID uuid.UUID) error {
+	if err := s.repo.Delete(ctx, productID); err != nil {
 		return err
 	}
 
-	return s.dispatcher.Dispatch(model.ProductDeleted{
+	return s.dispatcher.Dispatch(ctx, model.ProductDeleted{
 		ProductID: productID,
 	})
 }

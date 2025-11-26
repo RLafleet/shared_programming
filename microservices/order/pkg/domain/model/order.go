@@ -1,6 +1,7 @@
 package model
 
 import (
+	"context"
 	"errors"
 	"time"
 
@@ -38,8 +39,8 @@ type Item struct {
 }
 
 type OrderRepository interface {
-	NextID() (uuid.UUID, error)
-	Store(order *Order) error
-	Find(id uuid.UUID) (*Order, error)
-	Delete(id uuid.UUID) error
+	NextID(ctx context.Context) (uuid.UUID, error)
+	Store(ctx context.Context, order *Order) error
+	Find(ctx context.Context, id uuid.UUID) (*Order, error)
+	Delete(ctx context.Context, id uuid.UUID) error
 }

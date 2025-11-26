@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"errors"
 	"time"
 
@@ -18,16 +19,16 @@ type Event interface {
 }
 
 type EventDispatcher interface {
-	Dispatch(event Event) error
+	Dispatch(ctx context.Context, event Event) error
 }
 
 type Order interface {
-	CreateOrder(customerID uuid.UUID) (uuid.UUID, error)
-	DeleteOrder(orderID uuid.UUID) error
-	SetStatus(orderID uuid.UUID, status model.OrderStatus) error
+	CreateOrder(ctx context.Context, customerID uuid.UUID) (uuid.UUID, error)
+	DeleteOrder(ctx context.Context, orderID uuid.UUID) error
+	SetStatus(ctx context.Context, orderID uuid.UUID, status model.OrderStatus) error
 
-	AddItem(orderID uuid.UUID, productID uuid.UUID, price float64) (uuid.UUID, error)
-	DeleteItem(orderID uuid.UUID, itemID uuid.UUID) error
+	AddItem(ctx context.Context, orderID uuid.UUID, productID uuid.UUID, price float64) (uuid.UUID, error)
+	DeleteItem(ctx context.Context, orderID uuid.UUID, itemID uuid.UUID) error
 }
 
 func NewOrderService(repo model.OrderRepository, dispatcher EventDispatcher) Order {
@@ -42,14 +43,14 @@ type orderService struct {
 	dispatcher EventDispatcher
 }
 
-func (o *orderService) CreateOrder(customerID uuid.UUID) (uuid.UUID, error) {
-	orderID, err := o.repo.NextID()
+func (o *orderService) CreateOrder(ctx context.Context, customerID uuid.UUID) (uuid.UUID, error) {
+	orderID, err := o.repo.NextID(ctx)
 	if err != nil {
 		return uuid.Nil, err
 	}
 
 	currentTime := time.Now()
-	err = o.repo.Store(&model.Order{
+	err = o.repo.Store(ctx, &model.Order{
 		ID:         orderID,
 		CustomerID: customerID,
 		Status:     model.Open,
@@ -60,25 +61,25 @@ func (o *orderService) CreateOrder(customerID uuid.UUID) (uuid.UUID, error) {
 		return uuid.Nil, err
 	}
 
-	return orderID, o.dispatcher.Dispatch(model.OrderCreated{
+	return orderID, o.dispatcher.Dispatch(ctx, model.OrderCreated{
 		OrderID:    orderID,
 		CustomerID: customerID,
 	})
 }
 
-func (o *orderService) DeleteOrder(orderID uuid.UUID) error {
-	err := o.repo.Delete(orderID)
+func (o *orderService) DeleteOrder(ctx context.Context, orderID uuid.UUID) error {
+	err := o.repo.Delete(ctx, orderID)
 	if err != nil {
 		return err
 	}
 
-	return o.dispatcher.Dispatch(model.OrderDeleted{
+	return o.dispatcher.Dispatch(ctx, model.OrderDeleted{
 		OrderID: orderID,
 	})
 }
 
-func (o *orderService) SetStatus(orderID uuid.UUID, status model.OrderStatus) error {
-	order, err := o.repo.Find(orderID)
+func (o *orderService) SetStatus(ctx context.Context, orderID uuid.UUID, status model.OrderStatus) error {
+	order, err := o.repo.Find(ctx, orderID)
 	if err != nil {
 		return err
 	}
@@ -91,20 +92,20 @@ func (o *orderService) SetStatus(orderID uuid.UUID, status model.OrderStatus) er
 	order.Status = status
 	order.UpdatedAt = time.Now()
 
-	err = o.repo.Store(order)
+	err = o.repo.Store(ctx, order)
 	if err != nil {
 		return err
 	}
 
-	return o.dispatcher.Dispatch(model.OrderStatusChanged{
+	return o.dispatcher.Dispatch(ctx, model.OrderStatusChanged{
 		OrderID:   orderID,
 		OldStatus: oldStatus,
 		NewStatus: status,
 	})
 }
 
-func (o *orderService) AddItem(orderID, productID uuid.UUID, price float64) (uuid.UUID, error) {
-	order, err := o.repo.Find(orderID)
+func (o *orderService) AddItem(ctx context.Context, orderID, productID uuid.UUID, price float64) (uuid.UUID, error) {
+	order, err := o.repo.Find(ctx, orderID)
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -113,7 +114,7 @@ func (o *orderService) AddItem(orderID, productID uuid.UUID, price float64) (uui
 		return uuid.Nil, ErrInvalidOrderStatus
 	}
 
-	itemID, err := o.repo.NextID()
+	itemID, err := o.repo.NextID(ctx)
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -124,19 +125,19 @@ func (o *orderService) AddItem(orderID, productID uuid.UUID, price float64) (uui
 	})
 	order.UpdatedAt = time.Now()
 
-	err = o.repo.Store(order)
+	err = o.repo.Store(ctx, order)
 	if err != nil {
 		return uuid.Nil, err
 	}
 
-	return itemID, o.dispatcher.Dispatch(model.OrderItemChanged{
+	return itemID, o.dispatcher.Dispatch(ctx, model.OrderItemChanged{
 		OrderID:    orderID,
 		AddedItems: []uuid.UUID{itemID},
 	})
 }
 
-func (o *orderService) DeleteItem(orderID, itemID uuid.UUID) error {
-	order, err := o.repo.Find(orderID)
+func (o *orderService) DeleteItem(ctx context.Context, orderID, itemID uuid.UUID) error {
+	order, err := o.repo.Find(ctx, orderID)
 	if err != nil {
 		return err
 	}
@@ -153,12 +154,12 @@ func (o *orderService) DeleteItem(orderID, itemID uuid.UUID) error {
 	order.Items = append(order.Items[:itemIndex], order.Items[itemIndex+1:]...)
 	order.UpdatedAt = time.Now()
 
-	err = o.repo.Store(order)
+	err = o.repo.Store(ctx, order)
 	if err != nil {
 		return err
 	}
 
-	return o.dispatcher.Dispatch(model.OrderItemChanged{
+	return o.dispatcher.Dispatch(ctx, model.OrderItemChanged{
 		OrderID:      orderID,
 		RemovedItems: []uuid.UUID{itemID},
 	})

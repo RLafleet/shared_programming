@@ -1,0 +1,12 @@
+curl -X POST http://localhost:8000/api/v1/orders -H "Content-Type: application/json" -d '{"user_id": "user123", "items": [{"product_id": "prod1", "quantity": 2}]}'
+
+curl -X POST http://localhost:8000/api/v1/products -H "Content-Type: application/json" -d '{"product_id": "prod1", "name": "Test Product", "price": 10.99, "stock_quantity": 100}'
+
+curl -X GET http://localhost:8000/api/v1/order/b60779da-e077-4afd-b5f4-64bca14967fb
+
+curl -X GET "http://localhost:8000/api/v1/orders?user_id=user123"
+
+curl -X GET http://localhost:8000/api/v1/products
+
+curl -X GET http://localhost:8000/api/v1/product/product-1
+

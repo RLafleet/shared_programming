@@ -36,7 +36,6 @@ func waitForKillSignal(killSignalChan <-chan os.Signal) {
 }
 
 func startHTTPServer(serverURL string, svc *service.Service) *http.Server {
-	// Создание роутера с сервисом
 	router := transport.Router(svc)
 	srv := &http.Server{
 		Addr:    serverURL,
@@ -54,23 +53,28 @@ func startHTTPServer(serverURL string, svc *service.Service) *http.Server {
 }
 
 func startGRPCServer(serverURL string, svc *service.Service) *grpc.Server {
-	// Создание gRPC сервера
+	log.Info("123")
+	
 	grpcServer := grpc.NewServer()
+	log.Info("gRPC instance")
 
-	// Регистрация gRPC handler
 	grpcHandler := grpchandler.NewHandler(svc)
+	log.Info("Создан")
 	orderservicepb.RegisterOrderServiceServer(grpcServer, grpcHandler)
+	log.Info("Re")
 
-	// Запуск gRPC сервера
 	go func() {
+		log.Info("port: ", serverURL)
 		listener, err := net.Listen("tcp", serverURL)
 		if err != nil {
-			log.Fatal("Failed to listen on gRPC port: ", err)
+			log.Error("Failed to listen on gRPC port: ", err)
+			return
 		}
+		log.Info("Успех: ", serverURL)
 
-		log.Info("Starting gRPC server on ", serverURL)
 		if err := grpcServer.Serve(listener); err != nil {
-			log.Fatal("gRPC server failed to start: ", err)
+			log.Error("gRPC server failed to start: ", err)
+			return
 		}
 	}()
 
@@ -87,15 +91,12 @@ func main() {
 	log.SetOutput(file)
 	defer file.Close()
 
-	// Инициализация репозитория и сервиса
 	repo := repository.NewInMemoryRepository()
 	svc := service.NewService(repo)
 
-	// Запуск HTTP сервера
 	httpServerURL := ":8000"
 	httpSrv := startHTTPServer(httpServerURL, svc)
 
-	// Запуск gRPC сервера
 	grpcServerURL := ":8001"
 	grpcSrv := startGRPCServer(grpcServerURL, svc)
 
@@ -107,12 +108,10 @@ func main() {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	// Graceful shutdown HTTP сервера
 	if err := httpSrv.Shutdown(ctx); err != nil {
 		log.Error("HTTP server forced to shutdown: ", err)
 	}
 
-	// Graceful shutdown gRPC сервера
 	grpcSrv.GracefulStop()
 
 	log.Info("Servers exited properly")

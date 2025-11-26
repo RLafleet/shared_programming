@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"errors"
 	"time"
 
@@ -18,15 +19,14 @@ type Event interface {
 }
 
 type EventDispatcher interface {
-	Dispatch(event Event) error
+	Dispatch(ctx context.Context, event Event) error
 }
 
 type Notification interface {
-	RegisterRecipient(userID uuid.UUID, email, tg *string) error
-	// дичь
-	ScheduleNotification(userID uuid.UUID, channel model.NotificationChannel, message string) (uuid.UUID, error)
-	SendNotification(notificationID uuid.UUID) error
-	MarkAsFailed(notificationID uuid.UUID, reason string) error
+	RegisterRecipient(ctx context.Context, userID uuid.UUID, email, tg *string) error
+	ScheduleNotification(ctx context.Context, userID uuid.UUID, channel model.NotificationChannel, message string) (uuid.UUID, error)
+	SendNotification(ctx context.Context, notificationID uuid.UUID) error
+	MarkAsFailed(ctx context.Context, notificationID uuid.UUID, reason string) error
 }
 
 func NewNotificationService(repo model.NotificationRepository, dispatcher EventDispatcher) Notification {
@@ -41,18 +41,18 @@ type notificationService struct {
 	dispatcher EventDispatcher
 }
 
-func (s *notificationService) RegisterRecipient(userID uuid.UUID, email, tg *string) error {
+func (s *notificationService) RegisterRecipient(ctx context.Context, userID uuid.UUID, email, tg *string) error {
 	recipient := &model.Recipient{
 		UserID:    userID,
 		Email:     email,
 		Tg:        tg,
 		UpdatedAt: time.Now(),
 	}
-	return s.repo.StoreRecipient(recipient)
+	return s.repo.StoreRecipient(ctx, recipient)
 }
 
-func (s *notificationService) ScheduleNotification(userID uuid.UUID, channel model.NotificationChannel, message string) (uuid.UUID, error) {
-	recipient, err := s.repo.FindRecipientByUserID(userID)
+func (s *notificationService) ScheduleNotification(ctx context.Context, userID uuid.UUID, channel model.NotificationChannel, message string) (uuid.UUID, error) {
+	recipient, err := s.repo.FindRecipientByUserID(ctx, userID)
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -61,7 +61,7 @@ func (s *notificationService) ScheduleNotification(userID uuid.UUID, channel mod
 		return uuid.Nil, model.ErrUnsupportedChannel
 	}
 
-	notificationID, err := s.repo.NextID()
+	notificationID, err := s.repo.NextID(ctx)
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -77,20 +77,19 @@ func (s *notificationService) ScheduleNotification(userID uuid.UUID, channel mod
 		UpdatedAt:   currentTime,
 	}
 
-	if err := s.repo.StoreNotification(notification); err != nil {
+	if err := s.repo.StoreNotification(ctx, notification); err != nil {
 		return uuid.Nil, err
 	}
 
-	return notificationID, s.dispatcher.Dispatch(model.NotificationCreated{
+	return notificationID, s.dispatcher.Dispatch(ctx, model.NotificationCreated{
 		NotificationID: notificationID,
 		RecipientID:    userID,
 		Channel:        channel,
 	})
 }
 
-// тут про смену статуса
-func (s *notificationService) SendNotification(notificationID uuid.UUID) error {
-	notification, err := s.repo.FindNotification(notificationID)
+func (s *notificationService) SendNotification(ctx context.Context, notificationID uuid.UUID) error {
+	notification, err := s.repo.FindNotification(ctx, notificationID)
 	if err != nil {
 		return err
 	}
@@ -102,18 +101,18 @@ func (s *notificationService) SendNotification(notificationID uuid.UUID) error {
 	notification.SentAt = toPtr(time.Now())
 	notification.UpdatedAt = *notification.SentAt
 
-	if err := s.repo.StoreNotification(notification); err != nil {
+	if err := s.repo.StoreNotification(ctx, notification); err != nil {
 		return err
 	}
 
-	return s.dispatcher.Dispatch(model.NotificationSent{
+	return s.dispatcher.Dispatch(ctx, model.NotificationSent{
 		NotificationID: notificationID,
 		RecipientID:    notification.RecipientID,
 	})
 }
 
-func (s *notificationService) MarkAsFailed(notificationID uuid.UUID, reason string) error {
-	notification, err := s.repo.FindNotification(notificationID)
+func (s *notificationService) MarkAsFailed(ctx context.Context, notificationID uuid.UUID, reason string) error {
+	notification, err := s.repo.FindNotification(ctx, notificationID)
 	if err != nil {
 		return err
 	}
@@ -125,11 +124,11 @@ func (s *notificationService) MarkAsFailed(notificationID uuid.UUID, reason stri
 	notification.FailureReason = &reason
 	notification.UpdatedAt = time.Now()
 
-	if err := s.repo.StoreNotification(notification); err != nil {
+	if err := s.repo.StoreNotification(ctx, notification); err != nil {
 		return err
 	}
 
-	return s.dispatcher.Dispatch(model.NotificationFailed{
+	return s.dispatcher.Dispatch(ctx, model.NotificationFailed{
 		NotificationID: notificationID,
 		RecipientID:    notification.RecipientID,
 		Reason:         reason,

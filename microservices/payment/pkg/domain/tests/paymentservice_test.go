@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"context"
 	"testing"
 
 	"github.com/google/uuid"
@@ -32,15 +33,16 @@ func setup() testFixture {
 }
 
 func TestPaymentService(t *testing.T) {
+	ctx := context.Background()
 	userID := uuid.Must(uuid.NewV7())
 	orderID := uuid.Must(uuid.NewV7())
 	paymentAmount := 99.99
 
 	t.Run("Initiate payment", func(t *testing.T) {
 		f := setup()
-		_, _ = f.paymentService.CreateWallet(userID, 200.00)
+		_, _ = f.paymentService.CreateWallet(ctx, userID, 200.00)
 
-		paymentID, err := f.paymentService.InitiatePayment(orderID, userID, paymentAmount)
+		paymentID, err := f.paymentService.InitiatePayment(ctx, orderID, userID, paymentAmount)
 
 		require.NoError(t, err)
 		require.NotNil(t, f.repo.paymentStore[paymentID])
@@ -52,15 +54,15 @@ func TestPaymentService(t *testing.T) {
 	t.Run("Process successful payment", func(t *testing.T) {
 		f := setup()
 		initialBalance := 200.00
-		_, _ = f.paymentService.CreateWallet(userID, initialBalance)
-		paymentID, _ := f.paymentService.InitiatePayment(orderID, userID, paymentAmount)
+		_, _ = f.paymentService.CreateWallet(ctx, userID, initialBalance)
+		paymentID, _ := f.paymentService.InitiatePayment(ctx, orderID, userID, paymentAmount)
 		f.eventDispatcher.events = nil
 
-		err := f.paymentService.ProcessPayment(paymentID)
+		err := f.paymentService.ProcessPayment(ctx, paymentID)
 
 		require.NoError(t, err)
 		require.Equal(t, model.Completed, f.repo.paymentStore[paymentID].Status)
-		userWallet, _ := f.repo.FindWalletByUserID(userID)
+		userWallet, _ := f.repo.FindWalletByUserID(ctx, userID)
 		require.Equal(t, initialBalance-paymentAmount, userWallet.Balance)
 		require.Len(t, f.eventDispatcher.events, 1)
 		require.Equal(t, model.PaymentCompleted{}.Type(), f.eventDispatcher.events[0].Type())
@@ -69,16 +71,16 @@ func TestPaymentService(t *testing.T) {
 	t.Run("Process failed payment due to insufficient funds", func(t *testing.T) {
 		f := setup()
 		initialBalance := 50.00
-		_, _ = f.paymentService.CreateWallet(userID, initialBalance)
-		paymentID, _ := f.paymentService.InitiatePayment(orderID, userID, paymentAmount)
+		_, _ = f.paymentService.CreateWallet(ctx, userID, initialBalance)
+		paymentID, _ := f.paymentService.InitiatePayment(ctx, orderID, userID, paymentAmount)
 		f.eventDispatcher.events = nil
 
-		err := f.paymentService.ProcessPayment(paymentID)
+		err := f.paymentService.ProcessPayment(ctx, paymentID)
 
 		require.NoError(t, err)
 		require.Equal(t, model.Failed, f.repo.paymentStore[paymentID].Status)
 		require.NotNil(t, f.repo.paymentStore[paymentID].FailureReason)
-		userWallet, _ := f.repo.FindWalletByUserID(userID)
+		userWallet, _ := f.repo.FindWalletByUserID(ctx, userID)
 		require.Equal(t, initialBalance, userWallet.Balance)
 		require.Len(t, f.eventDispatcher.events, 1)
 		require.Equal(t, model.PaymentFailed{}.Type(), f.eventDispatcher.events[0].Type())
@@ -86,12 +88,12 @@ func TestPaymentService(t *testing.T) {
 
 	t.Run("Fail to process already completed payment", func(t *testing.T) {
 		f := setup()
-		_, _ = f.paymentService.CreateWallet(userID, 200.00)
-		paymentID, _ := f.paymentService.InitiatePayment(orderID, userID, paymentAmount)
-		_ = f.paymentService.ProcessPayment(paymentID)
+		_, _ = f.paymentService.CreateWallet(ctx, userID, 200.00)
+		paymentID, _ := f.paymentService.InitiatePayment(ctx, orderID, userID, paymentAmount)
+		_ = f.paymentService.ProcessPayment(ctx, paymentID)
 		f.eventDispatcher.events = nil
 
-		err := f.paymentService.ProcessPayment(paymentID)
+		err := f.paymentService.ProcessPayment(ctx, paymentID)
 
 		require.ErrorIs(t, err, service.ErrPaymentAlreadyProcessed)
 		require.Empty(t, f.eventDispatcher.events)
@@ -105,28 +107,28 @@ type mockPaymentRepository struct {
 	walletStore  map[uuid.UUID]*model.Wallet
 }
 
-func (m *mockPaymentRepository) NextID() (uuid.UUID, error) {
+func (m *mockPaymentRepository) NextID(ctx context.Context) (uuid.UUID, error) {
 	return uuid.NewV7()
 }
 
-func (m *mockPaymentRepository) StorePayment(payment *model.Payment) error {
+func (m *mockPaymentRepository) StorePayment(ctx context.Context, payment *model.Payment) error {
 	m.paymentStore[payment.ID] = payment
 	return nil
 }
 
-func (m *mockPaymentRepository) FindPayment(id uuid.UUID) (*model.Payment, error) {
+func (m *mockPaymentRepository) FindPayment(ctx context.Context, id uuid.UUID) (*model.Payment, error) {
 	if payment, ok := m.paymentStore[id]; ok {
 		return payment, nil
 	}
 	return nil, model.ErrPaymentNotFound
 }
 
-func (m *mockPaymentRepository) StoreWallet(wallet *model.Wallet) error {
+func (m *mockPaymentRepository) StoreWallet(ctx context.Context, wallet *model.Wallet) error {
 	m.walletStore[wallet.ID] = wallet
 	return nil
 }
 
-func (m *mockPaymentRepository) FindWalletByUserID(userID uuid.UUID) (*model.Wallet, error) {
+func (m *mockPaymentRepository) FindWalletByUserID(ctx context.Context, userID uuid.UUID) (*model.Wallet, error) {
 	for _, wallet := range m.walletStore {
 		if wallet.UserID == userID {
 			return wallet, nil
@@ -141,7 +143,7 @@ type mockEventDispatcher struct {
 	events []service.Event
 }
 
-func (m *mockEventDispatcher) Dispatch(event service.Event) error {
+func (m *mockEventDispatcher) Dispatch(ctx context.Context, event service.Event) error {
 	m.events = append(m.events, event)
 	return nil
 }

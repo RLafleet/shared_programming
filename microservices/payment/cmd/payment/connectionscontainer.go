@@ -7,11 +7,13 @@ import (
 	log "github.com/sirupsen/logrus"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
+	
+	"gitea.xscloud.ru/xscloud/golib/pkg/infrastructure/amqp"
 )
 
 func newConnectionsContainer(
 	config *config,
-	_ *log.Logger,
+	logger *log.Logger,
 	multiCloser *multiCloser,
 ) (container *connectionsContainer, err error) {
 	containerBuilder := func() error {
@@ -29,6 +31,15 @@ func newConnectionsContainer(
 		log.Infof("Migrations applied successfully")
 		multiCloser.Add(db)
 		container.db = db
+
+		amqpClient, err := amqp.NewClient(amqp.Config{
+			URL: config.AMQPURL,
+		})
+		if err != nil {
+			return fmt.Errorf("failed to init AMQP client: %w", err)
+		}
+		multiCloser.Add(amqpClient)
+		container.amqpClient = amqpClient
 
 		testConnection, err := grpc.NewClient(
 			config.TestGRPCAddress,
@@ -49,6 +60,7 @@ func newConnectionsContainer(
 
 type connectionsContainer struct {
 	db             *sqlx.DB
+	amqpClient     amqp.Client
 	testConnection grpc.ClientConnInterface
 }
 

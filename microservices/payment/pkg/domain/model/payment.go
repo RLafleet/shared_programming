@@ -1,6 +1,7 @@
 package model
 
 import (
+	"context"
 	"errors"
 	"time"
 
@@ -40,9 +41,9 @@ type Wallet struct {
 }
 
 type PaymentRepository interface {
-	NextID() (uuid.UUID, error)
-	StorePayment(payment *Payment) error
-	FindPayment(id uuid.UUID) (*Payment, error)
-	StoreWallet(wallet *Wallet) error
-	FindWalletByUserID(userID uuid.UUID) (*Wallet, error)
+	NextID(ctx context.Context) (uuid.UUID, error)
+	StorePayment(ctx context.Context, payment *Payment) error
+	FindPayment(ctx context.Context, id uuid.UUID) (*Payment, error)
+	StoreWallet(ctx context.Context, wallet *Wallet) error
+	FindWalletByUserID(ctx context.Context, userID uuid.UUID) (*Wallet, error)
 }

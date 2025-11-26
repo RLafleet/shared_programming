@@ -8,7 +8,7 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "8083:8083" # GRPC API port
+      - "8083:8083" # GRPC API портик-тортик
     environment:
       USER_DB_HOST: user-db
       USER_DB_PORT: 3306

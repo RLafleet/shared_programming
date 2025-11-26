@@ -5,9 +5,37 @@ option go_package = ".;paymentinternal";
 
 service PaymentInternalService {
   rpc Ping(PingRequest) returns (PingResponse);
+  rpc CreateWallet(CreateWalletRequest) returns (CreateWalletResponse);
+  rpc InitiatePayment(InitiatePaymentRequest) returns (InitiatePaymentResponse);
+  rpc ProcessPayment(ProcessPaymentRequest) returns (ProcessPaymentResponse);
 }
 
 message PingRequest {}
 message PingResponse {
   string message = 1;
 }
+
+message CreateWalletRequest {
+  string user_id = 1;
+  double initial_balance = 2;
+}
+
+message CreateWalletResponse {
+  string wallet_id = 1;
+}
+
+message InitiatePaymentRequest {
+  string order_id = 1;
+  string user_id = 2;
+  double amount = 3;
+}
+
+message InitiatePaymentResponse {
+  string payment_id = 1;
+}
+
+message ProcessPaymentRequest {
+  string payment_id = 1;
+}
+
+message ProcessPaymentResponse {}

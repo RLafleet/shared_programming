@@ -1,6 +1,7 @@
 package model
 
 import (
+	"context"
 	"errors"
 	"time"
 
@@ -25,9 +26,9 @@ type User struct {
 
 type UserRepository interface {
 	NextID() (uuid.UUID, error)
-	Store(user *User) error
-	Find(id uuid.UUID) (*User, error)
-	FindByLogin(login string) (*User, error)
-	FindByEmail(email string) (*User, error)
-	Delete(id uuid.UUID) error
+	Store(ctx context.Context, user *User) error
+	Find(ctx context.Context, id uuid.UUID) (*User, error)
+	FindByLogin(ctx context.Context, login string) (*User, error)
+	FindByEmail(ctx context.Context, email string) (*User, error)
+	Delete(ctx context.Context, id uuid.UUID) error
 }

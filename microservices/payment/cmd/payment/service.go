@@ -10,7 +10,10 @@ import (
 	"github.com/urfave/cli/v2"
 	"google.golang.org/grpc"
 
+	"gitea.xscloud.ru/xscloud/golib/pkg/infrastructure/amqp"
+
 	api "payment/api/server/paymentinternal"
+	"payment/pkg/infrastructure/integrationevent"
 	"payment/pkg/infrastructure/transport"
 )
 
@@ -30,24 +33,50 @@ func service(
 				return errors.Wrap(err, "failed to init connections")
 			}
 
-			container, err := newDependencyContainer(config, connContainer)
+			container, err := newDependencyContainer(config, connContainer, logger)
 			if err != nil {
 				return errors.Wrap(err, "failed to init dependencies")
 			}
+			
+			setupAMQPConsumer(config, logger, connContainer.amqpClient, container.domainService)
+			
 			return startGRPCServer(c.Context, config, logger, container)
 		},
 	}
+}
+
+func setupAMQPConsumer(
+	config *config,
+	logger *log.Logger,
+	amqpClient amqp.Client,
+	paymentService service.Payment,
+) {
+	amqpTransport := integrationevent.NewAMQPTransport(paymentService)
+	
+	go func() {
+		err := amqpClient.Consume(
+			context.Background(),
+			amqp.ConsumeConfig{
+				Queue:    "payment_events",
+				Consumer: "payment_service",
+			},
+			amqpTransport.Handler(),
+		)
+		if err != nil {
+			logger.Errorf("AMQP consumer error: %v", err)
+		}
+	}()
 }
 
 func startGRPCServer(
 	ctx context.Context,
 	config *config,
 	logger *log.Logger,
-	_ *dependencyContainer,
+	container *dependencyContainer,
 ) error {
 	grpcServer := grpc.NewServer(grpc.UnaryInterceptor(makeGrpcUnaryInterceptor(logger)))
 
-	api.RegisterPaymentInternalServiceServer(grpcServer, transport.NewInternalAPI())
+	api.RegisterPaymentInternalServiceServer(grpcServer, transport.NewInternalAPI(container.appService))
 
 	listener, err := net.Listen("tcp", config.ServeGRPCAddress)
 	if err != nil {

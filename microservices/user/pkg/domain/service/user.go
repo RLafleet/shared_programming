@@ -1,6 +1,8 @@
 package service
 
 import (
+	"context"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
@@ -13,13 +15,13 @@ type Event interface {
 }
 
 type EventDispatcher interface {
-	Dispatch(event Event) error
+	Dispatch(ctx context.Context, event Event) error
 }
 
 type User interface {
-	CreateUser(login, email string, tg *string) (uuid.UUID, error)
-	UpdateUser(userID uuid.UUID, login, email string, tg *string) error
-	DeleteUser(userID uuid.UUID) error
+	CreateUser(ctx context.Context, login, email string, tg *string) (uuid.UUID, error)
+	UpdateUser(ctx context.Context, userID uuid.UUID, login, email string, tg *string) error
+	DeleteUser(ctx context.Context, userID uuid.UUID) error
 }
 
 func NewUserService(repo model.UserRepository, dispatcher EventDispatcher) User {
@@ -34,11 +36,21 @@ type userService struct {
 	dispatcher EventDispatcher
 }
 
-func (s *userService) CreateUser(login, email string, tg *string) (uuid.UUID, error) {
-	if _, err := s.repo.FindByLogin(login); err == nil {
+func (s *userService) CreateUser(ctx context.Context, login, email string, tg *string) (uuid.UUID, error) {
+	// TODO в функцию
+	_, err := s.repo.FindByLogin(ctx, login)
+	if err != nil && !errors.Is(err, model.ErrUserNotFound) {
+		return uuid.Nil, err
+	}
+	if err == nil {
 		return uuid.Nil, model.ErrLoginExists
 	}
-	if _, err := s.repo.FindByEmail(email); err == nil {
+
+	_, err = s.repo.FindByEmail(ctx, email)
+	if err != nil && !errors.Is(err, model.ErrUserNotFound) {
+		return uuid.Nil, err
+	}
+	if err == nil {
 		return uuid.Nil, model.ErrEmailExists
 	}
 
@@ -57,33 +69,40 @@ func (s *userService) CreateUser(login, email string, tg *string) (uuid.UUID, er
 		UpdatedAt: currentTime,
 	}
 
-	if err := s.repo.Store(user); err != nil {
+	if err := s.repo.Store(ctx, user); err != nil {
 		return uuid.Nil, err
 	}
 
-	return userID, s.dispatcher.Dispatch(model.UserCreated{
+	return userID, s.dispatcher.Dispatch(ctx, model.UserCreated{
 		UserID: userID,
 		Login:  login,
 		Email:  email,
 	})
 }
 
-func (s *userService) UpdateUser(userID uuid.UUID, login, email string, tg *string) error {
-	user, err := s.repo.Find(userID)
+func (s *userService) UpdateUser(ctx context.Context, userID uuid.UUID, login, email string, tg *string) error {
+	user, err := s.repo.Find(ctx, userID)
 	if err != nil {
 		return err
 	}
 
 	if user.Login != login {
-		// TODO обработать ошибку
-		if _, err := s.repo.FindByLogin(login); err == nil {
+		existingUser, err := s.repo.FindByLogin(ctx, login)
+		if err != nil && !errors.Is(err, model.ErrUserNotFound) {
+			return err
+		}
+		if err == nil && existingUser.ID != userID {
 			return model.ErrLoginExists
 		}
 		user.Login = login
 	}
 
 	if user.Email != email {
-		if _, err := s.repo.FindByEmail(email); err == nil {
+		existingUser, err := s.repo.FindByEmail(ctx, email)
+		if err != nil && !errors.Is(err, model.ErrUserNotFound) {
+			return err
+		}
+		if err == nil && existingUser.ID != userID {
 			return model.ErrEmailExists
 		}
 		user.Email = email
@@ -92,21 +111,21 @@ func (s *userService) UpdateUser(userID uuid.UUID, login, email string, tg *stri
 	user.Tg = tg
 	user.UpdatedAt = time.Now()
 
-	if err := s.repo.Store(user); err != nil {
+	if err := s.repo.Store(ctx, user); err != nil {
 		return err
 	}
 
-	return s.dispatcher.Dispatch(model.UserUpdated{
+	return s.dispatcher.Dispatch(ctx, model.UserUpdated{
 		UserID: userID,
 	})
 }
 
-func (s *userService) DeleteUser(userID uuid.UUID) error {
-	if err := s.repo.Delete(userID); err != nil {
+func (s *userService) DeleteUser(ctx context.Context, userID uuid.UUID) error {
+	if err := s.repo.Delete(ctx, userID); err != nil {
 		return err
 	}
 
-	return s.dispatcher.Dispatch(model.UserDeleted{
+	return s.dispatcher.Dispatch(ctx, model.UserDeleted{
 		UserID: userID,
 	})
 }

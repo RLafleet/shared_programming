@@ -28,6 +28,8 @@ type config struct {
 	DBPassword string `envconfig:"db_password"`
 	DBMaxConn  int    `envconfig:"db_max_conn"`
 
+	AMQPURL string `envconfig:"amqp_url" default:"amqp://guest:guest@localhost:5672/"`
+
 	TestGRPCAddress string `envconfig:"test_grpc_address" default:"test:8084"`
 }
 

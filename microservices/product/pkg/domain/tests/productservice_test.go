@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -30,13 +31,14 @@ func setup() testFixture {
 }
 
 func TestProductService(t *testing.T) {
+	ctx := context.Background()
 	name := "Digital Book"
 	price := 19.99
 
 	t.Run("Create product", func(t *testing.T) {
 		f := setup()
 
-		productID, err := f.productService.CreateProduct(name, price)
+		productID, err := f.productService.CreateProduct(ctx, name, price)
 
 		require.NoError(t, err)
 		require.NotNil(t, f.repo.store[productID])
@@ -48,10 +50,10 @@ func TestProductService(t *testing.T) {
 
 	t.Run("Delete product", func(t *testing.T) {
 		f := setup()
-		productID, _ := f.productService.CreateProduct(name, price)
+		productID, _ := f.productService.CreateProduct(ctx, name, price)
 		f.eventDispatcher.events = nil
 
-		err := f.productService.DeleteProduct(productID)
+		err := f.productService.DeleteProduct(ctx, productID)
 
 		require.NoError(t, err)
 		require.NotNil(t, f.repo.store[productID].DeletedAt)
@@ -61,12 +63,12 @@ func TestProductService(t *testing.T) {
 
 	t.Run("Update product", func(t *testing.T) {
 		f := setup()
-		productID, _ := f.productService.CreateProduct(name, price)
+		productID, _ := f.productService.CreateProduct(ctx, name, price)
 		f.eventDispatcher.events = nil
 
 		newName := "Digital Course"
 		newPrice := 49.99
-		err := f.productService.UpdateProduct(productID, newName, newPrice)
+		err := f.productService.UpdateProduct(ctx, productID, newName, newPrice)
 
 		require.NoError(t, err)
 		require.Equal(t, newName, f.repo.store[productID].Name)
@@ -77,10 +79,10 @@ func TestProductService(t *testing.T) {
 
 	t.Run("Fail to create product with duplicate name", func(t *testing.T) {
 		f := setup()
-		_, _ = f.productService.CreateProduct(name, price)
+		_, _ = f.productService.CreateProduct(ctx, name, price)
 		f.eventDispatcher.events = nil
 
-		_, err := f.productService.CreateProduct(name, 100.00)
+		_, err := f.productService.CreateProduct(ctx, name, 100.00)
 
 		require.ErrorIs(t, err, model.ErrProductNameExists)
 		require.Empty(t, f.eventDispatcher.events)
@@ -88,11 +90,11 @@ func TestProductService(t *testing.T) {
 
 	t.Run("Fail to update product to a duplicate name", func(t *testing.T) {
 		f := setup()
-		productID, _ := f.productService.CreateProduct("Product A", 10.0)
-		_, _ = f.productService.CreateProduct("Product B", 20.0)
+		productID, _ := f.productService.CreateProduct(ctx, "Product A", 10.0)
+		_, _ = f.productService.CreateProduct(ctx, "Product B", 20.0)
 		f.eventDispatcher.events = nil
 
-		err := f.productService.UpdateProduct(productID, "Product B", 30.0)
+		err := f.productService.UpdateProduct(ctx, productID, "Product B", 30.0)
 
 		require.ErrorIs(t, err, model.ErrProductNameExists)
 		require.Empty(t, f.eventDispatcher.events)
@@ -105,23 +107,23 @@ type mockProductRepository struct {
 	store map[uuid.UUID]*model.Product
 }
 
-func (m *mockProductRepository) NextID() (uuid.UUID, error) {
+func (m *mockProductRepository) NextID(ctx context.Context) (uuid.UUID, error) {
 	return uuid.NewV7()
 }
 
-func (m *mockProductRepository) Store(product *model.Product) error {
+func (m *mockProductRepository) Store(ctx context.Context, product *model.Product) error {
 	m.store[product.ID] = product
 	return nil
 }
 
-func (m *mockProductRepository) Find(id uuid.UUID) (*model.Product, error) {
+func (m *mockProductRepository) Find(ctx context.Context, id uuid.UUID) (*model.Product, error) {
 	if product, ok := m.store[id]; ok && product.DeletedAt == nil {
 		return product, nil
 	}
 	return nil, model.ErrProductNotFound
 }
 
-func (m *mockProductRepository) FindByName(name string) (*model.Product, error) {
+func (m *mockProductRepository) FindByName(ctx context.Context, name string) (*model.Product, error) {
 	for _, product := range m.store {
 		if product.Name == name && product.DeletedAt == nil {
 			return product, nil
@@ -130,7 +132,7 @@ func (m *mockProductRepository) FindByName(name string) (*model.Product, error) 
 	return nil, model.ErrProductNotFound
 }
 
-func (m *mockProductRepository) Delete(id uuid.UUID) error {
+func (m *mockProductRepository) Delete(ctx context.Context, id uuid.UUID) error {
 	if product, ok := m.store[id]; ok && product.DeletedAt == nil {
 		product.DeletedAt = toPtr(time.Now())
 		return nil
@@ -144,7 +146,7 @@ type mockEventDispatcher struct {
 	events []service.Event
 }
 
-func (m *mockEventDispatcher) Dispatch(event service.Event) error {
+func (m *mockEventDispatcher) Dispatch(ctx context.Context, event service.Event) error {
 	m.events = append(m.events, event)
 	return nil
 }
