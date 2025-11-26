@@ -1,8 +1,0 @@
-{
-    "paths": {
-        "/go-http": "https://golang.org/pkg/net/http",
-        "/go-gophers": "https://github.com/shalakhin/gophericons/blob/master/preview.jpg",
-        "/dz": "https://docs.google.com/presentation/d/10veAQUBcVDAr6UEktLfJ1hAePXnMMWUW/edit?slide=id.p41#slide=id.p41",
-        "/tg": "https://web.telegram.org/"
-    }
-}

@@ -1,3 +1,0 @@
-@echo off
-echo Testing JSON parsing...
-wsl -e bash -c "cd /mnt/c/Projects/shared_programming/urlresolver && go run test_json.go"
