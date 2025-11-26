@@ -36,22 +36,35 @@ type userService struct {
 	dispatcher EventDispatcher
 }
 
-func (s *userService) CreateUser(ctx context.Context, login, email string, tg *string) (uuid.UUID, error) {
-	// TODO в функцию
+func (s *userService) checkIfLoginExists(ctx context.Context, login string) error {
 	_, err := s.repo.FindByLogin(ctx, login)
 	if err != nil && !errors.Is(err, model.ErrUserNotFound) {
-		return uuid.Nil, err
+		return err
 	}
 	if err == nil {
-		return uuid.Nil, model.ErrLoginExists
+		return model.ErrLoginExists
+	}
+	return nil
+}
+
+func (s *userService) checkIfEmailExists(ctx context.Context, email string) error {
+	_, err := s.repo.FindByEmail(ctx, email)
+	if err != nil && !errors.Is(err, model.ErrUserNotFound) {
+		return err
+	}
+	if err == nil {
+		return model.ErrEmailExists
+	}
+	return nil
+}
+
+func (s *userService) CreateUser(ctx context.Context, login, email string, tg *string) (uuid.UUID, error) {
+	if err := s.checkIfLoginExists(ctx, login); err != nil {
+		return uuid.Nil, err
 	}
 
-	_, err = s.repo.FindByEmail(ctx, email)
-	if err != nil && !errors.Is(err, model.ErrUserNotFound) {
+	if err := s.checkIfEmailExists(ctx, email); err != nil {
 		return uuid.Nil, err
-	}
-	if err == nil {
-		return uuid.Nil, model.ErrEmailExists
 	}
 
 	userID, err := s.repo.NextID()

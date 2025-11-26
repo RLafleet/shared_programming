@@ -36,13 +36,21 @@ type productService struct {
 	dispatcher EventDispatcher
 }
 
-func (s *productService) CreateProduct(ctx context.Context, name string, price float64) (uuid.UUID, error) {
+
+func (s *productService) checkIfProductNameExists(ctx context.Context, name string) error {
 	_, err := s.repo.FindByName(ctx, name)
 	if err != nil && !errors.Is(err, model.ErrProductNotFound) {
-		return uuid.Nil, err
+		return err
 	}
 	if err == nil {
-		return uuid.Nil, model.ErrProductNameExists
+		return model.ErrProductNameExists
+	}
+	return nil
+}
+
+func (s *productService) CreateProduct(ctx context.Context, name string, price float64) (uuid.UUID, error) {
+	if err := s.checkIfProductNameExists(ctx, name); err != nil {
+		return uuid.Nil, err
 	}
 
 	productID, err := s.repo.NextID(ctx)
