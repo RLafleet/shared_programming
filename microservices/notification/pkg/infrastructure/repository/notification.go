@@ -12,7 +12,6 @@ import (
 	"notification/pkg/domain/model"
 )
 
-// Repository for notifications with context support
 type notificationRepository struct {
 	db *sqlx.DB
 }

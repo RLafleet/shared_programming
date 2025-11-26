@@ -62,7 +62,6 @@ func (i *internalAPI) SetOrderStatus(ctx context.Context, req *api.SetOrderStatu
 		return nil, err
 	}
 	
-	// Convert status string to enum
 	var status model.OrderStatus
 	switch req.Status {
 	case "created":
@@ -76,7 +75,6 @@ func (i *internalAPI) SetOrderStatus(ctx context.Context, req *api.SetOrderStatu
 	case "cancelled":
 		status = model.Cancelled
 	default:
-		// Default to created if unknown status
 		status = model.Created
 	}
 	

@@ -17,7 +17,6 @@ func (i ErrorInterceptor) TranslateGRPCError(err error) error {
 	if err == nil {
 		return nil
 	}
-	// if already a GRPC error return unchanged
 	if _, ok := status.FromError(err); ok {
 		return err
 	}

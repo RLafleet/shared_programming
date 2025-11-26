@@ -10,7 +10,6 @@ import (
 	"notification/pkg/domain/service"
 )
 
-// NotificationService is the application service interface for notifications
 type NotificationService interface {
 	RegisterRecipient(ctx context.Context, userID uuid.UUID, email, tg *string) error
 	ScheduleNotification(ctx context.Context, userID uuid.UUID, channel model.NotificationChannel, message string) (uuid.UUID, error)

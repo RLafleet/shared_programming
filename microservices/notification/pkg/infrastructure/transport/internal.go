@@ -46,7 +46,6 @@ func (i *internalAPI) ScheduleNotification(ctx context.Context, req *api.Schedul
 		return nil, err
 	}
 	
-	// Convert channel string to enum
 	var channel model.NotificationChannel
 	switch req.Channel {
 	case "email":
@@ -54,7 +53,6 @@ func (i *internalAPI) ScheduleNotification(ctx context.Context, req *api.Schedul
 	case "telegram":
 		channel = model.Telegram
 	default:
-		// Default to email if unknown channel
 		channel = model.Email
 	}
 	
